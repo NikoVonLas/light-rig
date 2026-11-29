@@ -1,10 +1,11 @@
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 import CanonRigCore
 
 struct RigSettingsView: View {
     private enum SettingsTab: String, CaseIterable {
-        case network = "Сеть", homeAssistant = "Home Assistant"
+        case general = "Основные", network = "Сеть", homeAssistant = "Home Assistant"
 
         #if CANON_RIG_UPDATES
         case updates = "Обновления"
@@ -12,6 +13,7 @@ struct RigSettingsView: View {
 
         var icon: String {
             switch self {
+            case .general: "gearshape"
             case .network: "wifi"
             case .homeAssistant: "house"
             #if CANON_RIG_UPDATES
@@ -21,7 +23,7 @@ struct RigSettingsView: View {
         }
     }
     @ObservedObject var model: AppModel
-    @State private var section: SettingsTab = .network
+    @State private var section: SettingsTab = .general
     @State private var draftNetworkMode: String?
     private enum NetworkChoice: Hashable { case none, ssid(String), other }
     @State private var draftNetwork: NetworkChoice?
@@ -58,6 +60,7 @@ struct RigSettingsView: View {
                     .padding(.horizontal, 20).padding(.top, 16)
                 Form {
                     switch section {
+                    case .general: generalSettings
                     case .network: networkSettings
                     case .homeAssistant: homeAssistantSettings
                     #if CANON_RIG_UPDATES
@@ -118,6 +121,21 @@ struct RigSettingsView: View {
         }
     }
 
+    private var generalSettings: some View {
+        Group {
+            LoginItemSettings()
+            Section("Знакомство с приложением") {
+                LabeledContent("Первое подключение") {
+                    Button("Быстрая настройка…") { model.restartOnboarding() }
+                        .disabled(!model.client.isConnected || model.client.state.deviceID.isEmpty)
+                }
+                LabeledContent("Управление камерой и светом") {
+                    Button("Пройти тур…") { model.restartTour() }
+                }
+            }
+        }
+    }
+
     private var networkSettings: some View {
         Group {
             Section("Light Rig") {
@@ -161,15 +179,6 @@ struct RigSettingsView: View {
                           (selectedNetworkMode == "router" && !canSaveRouter))
             } header: {
                 Text("Сеть контроллера")
-            }
-            Section("Знакомство с приложением") {
-                LabeledContent("Первое подключение") {
-                    Button("Быстрая настройка…") { model.restartOnboarding() }
-                        .disabled(!model.client.isConnected || model.client.state.deviceID.isEmpty)
-                }
-                LabeledContent("Управление камерой и светом") {
-                    Button("Пройти тур…") { model.restartTour() }
-                }
             }
             if case .failed(let message) = model.client.networkSetupStatus {
                 Text(message).font(.caption).foregroundStyle(.orange)
@@ -338,5 +347,46 @@ struct FirmwareUpdateStatus: View {
                 }
             }
         }
+    }
+}
+
+private struct LoginItemSettings: View {
+    @State private var status = SMAppService.mainApp.status
+    @State private var errorMessage: String?
+
+    private var requested: Bool { status == .enabled || status == .requiresApproval }
+
+    var body: some View {
+        Section("Автозапуск") {
+            Toggle("Запускать при входе в систему", isOn: Binding(get: { requested }, set: setEnabled))
+            if status == .requiresApproval {
+                Button("Подтвердить в настройках macOS") { SMAppService.openSystemSettingsLoginItems() }
+            }
+            if let errorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .onAppear { refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refresh()
+        }
+    }
+
+    private func refresh() {
+        let current = SMAppService.mainApp.status
+        if status != current { status = current }
+    }
+
+    private func setEnabled(_ enabled: Bool) {
+        errorMessage = nil
+        refresh()
+        guard enabled != requested else { return }
+        do {
+            if enabled { try SMAppService.mainApp.register() }
+            else { try SMAppService.mainApp.unregister() }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        refresh()
     }
 }
