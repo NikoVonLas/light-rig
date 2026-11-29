@@ -86,6 +86,7 @@ private final class StatusPanel: NSPanel {
 
 @MainActor
 final class StatusMenuController: NSObject {
+    private let model: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let panel = StatusPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                     backing: .buffered, defer: false)
@@ -96,6 +97,7 @@ final class StatusMenuController: NSObject {
     private var contentSize = CGSize.zero
 
     init(model: AppModel) {
+        self.model = model
         super.init()
         item.button?.imagePosition = .imageOnly
         item.button?.target = self
@@ -113,6 +115,13 @@ final class StatusMenuController: NSObject {
         panel.level = .popUpMenu
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.animationBehavior = .none
+        NotificationCenter.default.addObserver(self, selector: #selector(screenLayoutChanged),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowMoved),
+                                               name: NSWindow.didMoveNotification, object: panel)
+    }
+
+    private func attachContent() {
         let content = MenuBarContent(model: model, dismiss: { [weak self] in self?.dismiss() })
             .onGeometryChange(for: CGSize.self, of: { $0.size }) { [weak self] size in
                 self?.resize(to: size)
@@ -122,10 +131,6 @@ final class StatusMenuController: NSObject {
         host.sizingOptions = []
         panel.contentView = host
         resize(to: initialSize)
-        NotificationCenter.default.addObserver(self, selector: #selector(screenLayoutChanged),
-                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(windowMoved),
-                                               name: NSWindow.didMoveNotification, object: panel)
     }
 
     private func resize(to size: CGSize) {
@@ -138,6 +143,7 @@ final class StatusMenuController: NSObject {
         if anchor != nil { dismiss(); return }
         guard let button = item.button, let window = button.window, let screen = window.screen,
               let uuid = screen.menuDisplayUUID else { return }
+        attachContent()
         let buttonRect = window.convertToScreen(button.convert(button.bounds, to: nil))
         let panelRect = CGRect(x: buttonRect.maxX - contentSize.width, y: 0, width: contentSize.width, height: contentSize.height)
         anchor = MenuPanelAnchor(displayUUID: uuid, panel: panelRect, screen: screen.frame)
@@ -185,6 +191,7 @@ final class StatusMenuController: NSObject {
         if let localEvents { NSEvent.removeMonitor(localEvents); self.localEvents = nil }
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks); self.outsideClicks = nil }
         panel.orderOut(nil)
+        panel.contentView = nil
         item.button?.highlight(false)
     }
 }

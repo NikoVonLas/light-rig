@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 @testable import CanonRigCore
@@ -282,4 +283,18 @@ import Testing
     let data = try JSONEncoder().encode(input)
     let output = try JSONDecoder().decode(WireEnvelope.self, from: data)
     #expect(output == input)
+}
+
+@MainActor @Test func identicalHeartbeatsDoNotInvalidateViews() throws {
+    let client = RigClient(host: "127.0.0.1")
+    let state = try JSONEncoder().encode(WireEnvelope(type: "rig.state", payload: [:]))
+    client.accept(state)
+    var updates = 0
+    let observation = client.objectWillChange.sink { updates += 1 }
+    defer { observation.cancel() }
+    for _ in 0..<10 { client.accept(state) }
+    #expect(updates == 0)
+    client.accept(try JSONEncoder().encode(WireEnvelope(type: "rig.state", payload: ["mode": .string("preview")])))
+    #expect(client.state.mode == "preview")
+    #expect(updates == 1)
 }

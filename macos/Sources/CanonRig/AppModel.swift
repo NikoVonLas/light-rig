@@ -105,8 +105,10 @@ final class AppModel: ObservableObject {
         }
         videoIsActive = detector.videoIsActive
         presenceCall.update(rawActive: videoIsActive)
-        if onCall != presenceCall.isOnCall { lightUpdates.cancel() }
-        onCall = presenceCall.isOnCall
+        if onCall != presenceCall.isOnCall {
+            lightUpdates.cancel()
+            onCall = presenceCall.isOnCall
+        }
         firmware.observe(videoActive: videoIsActive || onCall || previewEnabled)
         #if CANON_RIG_UPDATES
         updates.resumeWhenIdle()
@@ -139,6 +141,7 @@ final class AppModel: ObservableObject {
                 self?.routerPassword = ""
                 self?.client.cancelNetworkSetup()
                 self?.onboarding.dismiss()
+                self?.onboardingWindow = nil
             }
         }
         onboardingWindow?.present()
@@ -154,6 +157,7 @@ final class AppModel: ObservableObject {
         selectTab(.camera)
         onboarding.replayTour(deviceID: client.isConnected ? client.state.deviceID : "")
         onboardingWindow?.hideForApplication()
+        onboardingWindow = nil
         openMainWindow()
     }
 
@@ -194,6 +198,7 @@ final class AppModel: ObservableObject {
         selectTab(.camera)
         if withTour { onboarding.startTour() } else { onboarding.complete() }
         onboardingWindow?.hideForApplication()
+        onboardingWindow = nil
         openMainWindow()
     }
 

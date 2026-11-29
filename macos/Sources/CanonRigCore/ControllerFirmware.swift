@@ -108,8 +108,9 @@ public final class ControllerFirmware: ObservableObject {
         guard image.isNewer(than: state.firmware), image.supports(state) else {
             if image.version == state.firmware {
                 if defaults.string(forKey: blockedKey) != nil { defaults.removeObject(forKey: blockedKey) }
-                canRetry = false
-                status = "Прошивка \(state.firmware)"
+                if canRetry { canRetry = false }
+                let installed = "Прошивка \(state.firmware)"
+                if status != installed { status = installed }
             }
             return
         }

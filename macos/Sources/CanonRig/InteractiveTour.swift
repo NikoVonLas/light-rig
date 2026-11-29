@@ -19,7 +19,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         window.title = "Light Rig"
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 760, height: 520)
-        window.contentView = NSHostingView(rootView: ControlView(model: model, flow: model.onboarding))
         window.setFrameAutosaveName("CanonRigControlWindow")
         window.center()
         super.init(window: window)
@@ -92,6 +91,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     }
 
     func present() {
+        if let window, let model, !(window.contentView is NSHostingView<ControlView>) {
+            window.contentView = NSHostingView(rootView: ControlView(model: model, flow: model.onboarding))
+        }
         showWindow(nil)
         window?.deminiaturize(nil)
         window?.makeKeyAndOrderFront(nil)
@@ -107,6 +109,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     func windowWillClose(_ notification: Notification) {
         model?.stopPreview()
         if model?.onboarding.step == .tour { model?.onboarding.dismiss() }
+        window?.contentView = nil
     }
 }
 

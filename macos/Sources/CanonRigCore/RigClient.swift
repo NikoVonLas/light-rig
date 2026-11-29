@@ -44,7 +44,9 @@ public final class RigClient: ObservableObject {
 
     public var host: String {
         didSet {
-            if Self.isIPv4Address(host) { defaults.set(host, forKey: "rigLastRouterIP") }
+            if Self.isIPv4Address(host), defaults.string(forKey: "rigLastRouterIP") != host {
+                defaults.set(host, forKey: "rigLastRouterIP")
+            }
         }
     }
     private let discovery: LocalRigDiscovery?
@@ -563,7 +565,8 @@ public final class RigClient: ObservableObject {
             return
         }
         guard envelope.type == "rig.state" else { return }
-        state = RigState(envelope: envelope)
+        let received = RigState(envelope: envelope)
+        if state != received { state = received }
         if let pending = presetPresence, pending.id == envelope.id {
             presetPresence = nil
             if envelope.ok == true, pending.device == state.deviceID, state.lightReady {
@@ -620,11 +623,10 @@ public final class RigClient: ObservableObject {
                 }
             }
         }
-        isConnected = true
-        lastError = nil
+        if !isConnected { isConnected = true }
+        if lastError != envelope.error { lastError = envelope.error }
         if let endpoint { selection.succeeded(endpoint) }
         lastReply = now()
-        if let error = envelope.error { lastError = error }
         if envelope.rebooting == true {
             notice = "Настройки сохранены. Light Rig перезапускается; RGB выключится."
             disconnect()
