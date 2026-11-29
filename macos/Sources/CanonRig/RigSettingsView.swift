@@ -351,14 +351,14 @@ struct FirmwareUpdateStatus: View {
 }
 
 private struct LoginItemSettings: View {
-    @State private var status = SMAppService.mainApp.status
+    @State private var status: SMAppService.Status = .notRegistered
+    @State private var requested = false
     @State private var errorMessage: String?
-
-    private var requested: Bool { status == .enabled || status == .requiresApproval }
 
     var body: some View {
         Section("Автозапуск") {
-            Toggle("Запускать при входе в систему", isOn: Binding(get: { requested }, set: setEnabled))
+            Toggle("Запускать при входе в систему", isOn: $requested)
+                .onChange(of: requested) { _, enabled in setEnabled(enabled) }
             if status == .requiresApproval {
                 Button("Подтвердить в настройках macOS") { SMAppService.openSystemSettingsLoginItems() }
             }
@@ -374,13 +374,14 @@ private struct LoginItemSettings: View {
 
     private func refresh() {
         let current = SMAppService.mainApp.status
-        if status != current { status = current }
+        status = current
+        requested = current == .enabled || current == .requiresApproval
     }
 
     private func setEnabled(_ enabled: Bool) {
+        let current = SMAppService.mainApp.status
+        guard enabled != (current == .enabled || current == .requiresApproval) else { return }
         errorMessage = nil
-        refresh()
-        guard enabled != requested else { return }
         do {
             if enabled { try SMAppService.mainApp.register() }
             else { try SMAppService.mainApp.unregister() }
